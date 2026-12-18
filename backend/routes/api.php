@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ClienteController;
 use App\Http\Controllers\Api\FotografiaController;
+use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\PagoController;
 use App\Http\Controllers\Api\ServicioController;
 use App\Http\Controllers\Api\SesionController;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\Route;
 */
 
 // ---------- Rutas públicas ----------
+Route::get('/health', HealthController::class);
 Route::post('/auth/registro', [AuthController::class, 'registro'])->middleware('throttle:20,1');
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:20,1');
 Route::get('/servicios', [ServicioController::class, 'index']);
