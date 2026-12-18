@@ -18,6 +18,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Railway termina el HTTPS en su proxy: se confía en sus cabeceras X-Forwarded-*
+        $middleware->trustProxies(at: '*');
         $middleware->api(prepend: [JsonValido::class]);
         $middleware->alias(['rol' => RoleGuard::class]);
     })
