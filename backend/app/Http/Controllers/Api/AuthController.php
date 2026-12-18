@@ -28,6 +28,11 @@ class AuthController extends Controller
         return $this->ok($this->authService->login($datos['email'], $datos['password']));
     }
 
+    public function renovar(): JsonResponse
+    {
+        return $this->ok($this->authService->renovar());
+    }
+
     public function yo(Request $request): JsonResponse
     {
         return $this->ok($request->user()->load('cliente'));
