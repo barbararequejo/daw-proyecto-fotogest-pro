@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\ConflictoException;
 use App\Models\Cliente;
 use App\Models\Servicio;
 use App\Models\Sesion;
@@ -78,6 +79,70 @@ class SesionService
 
             return $sesion->load(['cliente', 'servicios']);
         });
+    }
+
+    /**
+     * El cliente modifica su solicitud mientras está pendiente: fecha, lugar, observaciones y servicios.
+     * Las líneas que ya existían conservan su precio pactado; las nuevas copian el precio del catálogo.
+     */
+    public function actualizarPorCliente(int $id, User $user, array $datos): Sesion
+    {
+        $sesion = Sesion::with('servicios')->findOrFail($id);
+        $this->comprobarPropietario($sesion, $user);
+
+        if ($sesion->estado !== 'pendiente') {
+            throw new ConflictoException('Solo se puede modificar una solicitud pendiente.');
+        }
+
+        return DB::transaction(function () use ($sesion, $datos) {
+            $sesion->update(array_intersect_key($datos, array_flip(['fecha_solicitada', 'lugar', 'observaciones'])));
+
+            if (isset($datos['servicios'])) {
+                $ids = array_unique($datos['servicios']);
+                $existentes = $sesion->servicios->keyBy('id');
+                $nuevos = Servicio::whereIn('id', array_diff($ids, $existentes->keys()->all()))->where('disponible', true)->get();
+
+                if ($nuevos->count() + count(array_intersect($ids, $existentes->keys()->all())) !== count($ids)) {
+                    throw ValidationException::withMessages(['servicios' => 'Alguno de los servicios no existe o no está disponible.']);
+                }
+
+                $lineas = [];
+                foreach ($ids as $servicioId) {
+                    if ($existentes->has($servicioId)) {
+                        $pivot = $existentes[$servicioId]->pivot;
+                        $lineas[$servicioId] = [
+                            'precio_pactado' => $pivot->precio_pactado,
+                            'duracion_minutos' => $pivot->duracion_minutos,
+                            'extras_incluidos' => $pivot->extras_incluidos,
+                        ];
+                    } else {
+                        $servicio = $nuevos->firstWhere('id', $servicioId);
+                        $lineas[$servicioId] = [
+                            'precio_pactado' => $servicio->precio_base,
+                            'duracion_minutos' => $servicio->duracion_minutos,
+                        ];
+                    }
+                }
+                $sesion->servicios()->sync($lineas);
+            }
+
+            return $sesion->load(['cliente', 'servicios']);
+        });
+    }
+
+    /** El cliente cancela su propia sesión si está pendiente o aceptada. */
+    public function cancelarPorCliente(int $id, User $user): Sesion
+    {
+        $sesion = Sesion::findOrFail($id);
+        $this->comprobarPropietario($sesion, $user);
+
+        if (! in_array($sesion->estado, ['pendiente', 'aceptada'], true)) {
+            throw new ConflictoException('Esta sesión ya no se puede cancelar.');
+        }
+
+        $sesion->update(['estado' => 'cancelada']);
+
+        return $sesion->load(['cliente', 'servicios']);
     }
 
     /** Solo admin: cambia el estado y, si se acepta, la fecha confirmada. */
