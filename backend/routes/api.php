@@ -19,6 +19,8 @@ use Illuminate\Support\Facades\Route;
 Route::get('/health', HealthController::class);
 Route::post('/auth/registro', [AuthController::class, 'registro'])->middleware('throttle:20,1');
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:20,1');
+// La renovación acepta un token caducado (dentro del periodo de refresco), por eso va fuera de auth:api
+Route::post('/auth/renovar', [AuthController::class, 'renovar'])->middleware('throttle:20,1');
 Route::get('/servicios', [ServicioController::class, 'index']);
 Route::get('/servicios/{id}', [ServicioController::class, 'show'])->whereNumber('id');
 
@@ -30,6 +32,8 @@ Route::middleware('auth:api')->group(function () {
     Route::get('/sesiones', [SesionController::class, 'index']);
     Route::post('/sesiones', [SesionController::class, 'store']);
     Route::get('/sesiones/{id}', [SesionController::class, 'show'])->whereNumber('id');
+    Route::put('/sesiones/{id}', [SesionController::class, 'update'])->whereNumber('id');
+    Route::patch('/sesiones/{id}/cancelar', [SesionController::class, 'cancelar'])->whereNumber('id');
     Route::get('/sesiones/{sesionId}/pagos', [PagoController::class, 'indexSesion'])->whereNumber('sesionId');
     Route::get('/sesiones/{sesionId}/fotografias', [FotografiaController::class, 'index'])->whereNumber('sesionId');
     Route::get('/fotografias/{id}/descargar', [FotografiaController::class, 'descargar'])->whereNumber('id');

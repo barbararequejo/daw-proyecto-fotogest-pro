@@ -1,6 +1,10 @@
 # Catálogo de endpoints de la API
 
-URL base: `http://127.0.0.1:8000/api/v1`
+URL base en local: `http://127.0.0.1:8000/api/v1`
+
+URL base en producción: `https://daw-proyecto-fotogest-pro-production.up.railway.app/api/v1`
+
+Comprobación de estado: `GET /health` devuelve 200 `{status, database, timestamp}` o 503 si la base de datos no responde.
 
 - Autenticación: cabecera `Authorization: Bearer <token>`. El token caduca a las 2 horas.
 - Respuestas de éxito: `{ "data": ... }`.
@@ -16,6 +20,7 @@ Niveles de acceso: **Público** (sin token) · **Autenticado** (cliente o admin)
 | POST | `/auth/login` | Público | Body: `email`, `password` | 200 `{token, token_type, expires_in, user}` · 401 · 422 |
 | GET | `/auth/yo` | Autenticado | — | 200 usuario con su ficha de cliente · 401 |
 | POST | `/auth/logout` | Autenticado | — | 204 (invalida el token) · 401 |
+| POST | `/auth/renovar` | Token actual (aunque haya caducado) | Cabecera `Authorization` | 200 `{token, token_type, expires_in, user}` con un token nuevo; el anterior deja de valer · 401 |
 
 ## Servicios
 
@@ -35,6 +40,8 @@ Niveles de acceso: **Público** (sin token) · **Autenticado** (cliente o admin)
 | GET | `/sesiones` | Autenticado | Query: `estado?` | 200 sesiones con cliente y servicios. El cliente solo recibe las suyas |
 | POST | `/sesiones` | Autenticado | Body: `fecha_solicitada`, `servicios[]` (ids), `lugar?`, `observaciones?`, `cliente_id` (solo admin) | 201 sesión en estado `pendiente` con líneas `sesion_servicio` · 422 |
 | GET | `/sesiones/{id}` | Autenticado (propietario o admin) | Ruta: `id` | 200 · 403 sesión ajena · 404 |
+| PUT | `/sesiones/{id}` | Propietario | Body: `fecha_solicitada?`, `servicios[]?`, `lugar?`, `observaciones?` | 200. Las líneas que ya existían conservan su precio pactado y las nuevas copian el precio del catálogo · 403 · 404 · 409 si no está `pendiente` · 422 |
+| PATCH | `/sesiones/{id}/cancelar` | Propietario | — | 200 sesión `cancelada` · 403 · 404 · 409 si no está `pendiente` ni `aceptada` |
 | PATCH | `/admin/sesiones/{id}/estado` | Admin | Body: `estado`, `fecha_confirmada` (obligatoria si `aceptada`), `lugar?` | 200 · 404 · 422 |
 | PUT | `/admin/sesiones/{id}/servicios/{servicioId}` | Admin | Body: `precio_pactado?`, `duracion_minutos?`, `extras_incluidos?` | 200 · 404 · 422 |
 
