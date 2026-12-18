@@ -52,6 +52,23 @@ class AuthService
         return $this->respuestaToken($token, auth('api')->user()->load('cliente'));
     }
 
+    /**
+     * Renueva el token: invalida el actual y emite uno nuevo con otras 2 horas de vida.
+     * Funciona aunque el token haya caducado, siempre que esté dentro del periodo de renovación.
+     */
+    public function renovar(): array
+    {
+        try {
+            $token = auth('api')->refresh();
+        } catch (\Throwable) {
+            throw new AuthenticationException('La sesión ha caducado. Inicia sesión de nuevo.');
+        }
+
+        $user = auth('api')->setToken($token)->user();
+
+        return $this->respuestaToken($token, $user->load('cliente'));
+    }
+
     public function logout(): void
     {
         auth('api')->logout(); // invalida el token actual
